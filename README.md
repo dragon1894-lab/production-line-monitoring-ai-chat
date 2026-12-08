@@ -2,6 +2,8 @@
 
 컨베이어로 이동하는 휴대폰을 카메라와 YOLO로 검출해 기종·파손을 판정하고, 설비 문제가 생기면 작업자가 AI 상담과 관리자 채팅으로 대응하는 생산라인 모니터링 시스템입니다.
 
+이 저장소에는 팀 프로젝트 중 **제가 맡은 서버·DB·통신·통합 파트의 코드만** 정리했습니다. 관리자 앱, 작업자 앱, 영상처리(YOLO), AI 상담, 아두이노 펌웨어는 팀원 담당이라 아래에 설명만 남겼습니다.
+
 모블평생교육원 「머신비전을 활용한 AI 기반의 첨단제조 분야 제어 SW 개발 과정」 2차 프로젝트 (5팀, 2026.10.16 ~ 2026.10.27)
 
 **시연 영상:** https://youtu.be/vsyKdfVnQmM
@@ -37,7 +39,7 @@
 | 김하균 | ASP.NET Core API 서버·DB, 앱·AI 상담 연동, 통합 |
 | 조영준 | C# WinForms 관리자 앱, 사용자·권한 관리, 원격 장비 제어 |
 
-## 주요 기능
+## 전체 시스템 기능 (팀 전체)
 
 - **검사:** 카메라 영상에서 YOLO26n(ONNX)으로 휴대폰 기종 4종과 파손 2종을 연속 검출. 벨트는 멈추지 않고 제품마다 결과와 사진을 한 번 저장
 - **문제 처리:** 작업자 발생 → 확인 → 조치 중 → 완료 요청 → 관리자 종결(또는 반려). 문제별 1:1 관리자 채팅
@@ -74,33 +76,26 @@
 - 아이폰 8·12 Pro Max가 아닌 다른 기종의 파손은 약 69%만 불량으로 잡습니다(학습 데이터에 없음).
 - 로그인 토큰이 서버 메모리에만 있어서 서버를 다시 켜면 모두 다시 로그인해야 합니다.
 
-## 실행
-
-Windows, .NET 8 SDK, Visual Studio 2022 기준입니다.
-
-1. 저장소를 짧은 경로(예: `C:\PL`)에 받습니다. 경로가 길면 서버가 `e_sqlite3` DLL 오류로 꺼질 수 있습니다.
-2. `ProductionLineSystem.sln`을 열어 빌드하거나 PowerShell에서 실행합니다.
-
-```powershell
-.\scripts\build.ps1
-.\scripts\run-admin.ps1   # 관리자 앱 → [서버 켜고 접속]
-.\scripts\run-user.ps1    # 작업자 앱 → 서버 자동 찾기
-```
-
-3. 서버는 한 대만 켭니다. 다른 PC에서 접속하려면 서버 PC 방화벽에서 TCP 5050, UDP 5051을 허용합니다.
-4. 시연용 기본 계정: 관리자 `admin` / `admin123!`, 작업자 `worker1` / `worker123!`
-5. AI 상담을 Gemini로 쓰려면 서버 PC에서 `scripts\set-gemini-key.cmd`로 본인 키를 저장합니다. 키가 없으면 매뉴얼 답변으로 동작합니다.
-
 ## 폴더 구성
 
 | 폴더 | 내용 |
 |---|---|
-| `00_Shared` | 공용 DTO, API 클라이언트, 서버 탐색, 공용 채팅·연결 화면 |
-| `01_AdminApp` | 관리자 WinForms 앱 |
-| `02_UserApp` | 작업자 WinForms 앱 (카메라·YOLO·컨베이어·AI 상담) |
-| `03_Server` | ASP.NET Core 8 API 서버 + SQLite DB |
-| `04_Vision` | YOLO ONNX 검사, 모델 `models/best.onnx` |
-| `05_AiAssistant` | AI 상담 (Gemini + 매뉴얼) |
-| `06_TrainingTool` | 라벨링·학습 도구 |
-| `hardware` | Arduino Mega 2560 펌웨어 |
-| `scripts` | 빌드·실행·키 저장 스크립트 |
+| `03_Server` | ASP.NET Core 8 API 서버 + SQLite DB (EF Core 마이그레이션 포함) |
+| `00_Shared` | 앱과 서버가 함께 쓰는 DTO·API 클라이언트·서버 탐색, 서버 연결 창(`ConnectUI`), 단체 채팅 화면(`ChatUI`) |
+| `docs/images` | 구성도, 서버 구성도, 하드웨어, 화면 캡처 |
+
+서버는 팀원이 만든 영상처리(`04_Vision`)·AI 상담(`05_AiAssistant`) 모듈을 참조하기 때문에 이 저장소만으로는 빌드되지 않습니다. 코드 구조와 구현 내용을 보여 주기 위한 정리본입니다.
+
+## 서버 주요 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `Program.cs` | 서버 생성, 포트 5050, DB 연결, 서비스 등록, API 등록 |
+| `Infrastructure/AuthService.cs` | 로그인 토큰 발급·확인, 역할·라인 권한 검사 |
+| `Infrastructure/AppStore.cs` | 계정·검사·문제·이력 저장과 조회, 중복 검사 저장 방지 |
+| `Infrastructure/LineHardwareStore.cs` | 센서·벨트 상태 기록 (10초마다 + 상태 변경 시, 7일 보관) |
+| `Infrastructure/LineReportService.cs` | 보고서 CSV 생성 |
+| `Infrastructure/RequestLogService.cs` | 통신 기록 저장, 7일 후 CSV 백업 |
+| `Infrastructure/ServerDiscoveryResponder.cs` | UDP 5051 서버 탐색 응답 |
+| `Infrastructure/GroupChatStore.cs` | 단체 채팅 저장 (실패 시 재시도) |
+| `Persistence/`, `Migrations/` | DB 표 정의와 마이그레이션 |
