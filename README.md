@@ -4,6 +4,8 @@
 
 모블평생교육원 「머신비전을 활용한 AI 기반의 첨단제조 분야 제어 SW 개발 과정」 2차 프로젝트 (5팀, 2026.10.16 ~ 2026.10.27)
 
+**시연 영상:** https://youtu.be/vsyKdfVnQmM
+
 ![프로그램 구성도](docs/images/architecture.jpg)
 
 ## 내 역할 (김하균 · 서버·DB·통합)
